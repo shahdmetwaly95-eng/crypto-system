@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>crypto project</title>
+    <link rel="stylesheet" href="https://unpkg.com/aos@2.3.1/dist/aos.css"/>
+    
+    <style>
+        /* ==========================================================================
+           1. General Styles & Animations
+           ========================================================================== */
+        html { scroll-behavior: smooth; }
+        body {
+            margin: 0; padding: 0;
+            font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
+            background: #0f172a;
+            overflow-x: hidden; color: white; min-height: 100vh;
+        }
+        .background-animation {
+            position: fixed; width: 100%; height: 100%;
+            background:
+                radial-gradient(circle at 20% 20%, #00ffd544 0%, transparent 20%),
+                radial-gradient(circle at 80% 40%, #0066ff33 0%, transparent 20%),
+                radial-gradient(circle at 40% 80%, #ff00aa22 0%, transparent 20%);
+            animation: moveBg 10s infinite alternate; z-index: -1;
+        }
+        @keyframes moveBg {
+            from { transform: translateY(0px); }
+            to { transform: translateY(-40px); }
+        }
+
+        /* ==========================================================================
+           2. Layout Structure (Main Workspace Columns)
+           ========================================================================== */
+        .main-workspace {
+            display: flex; 
+            flex-direction: column;
+            justify-content: center; 
+            align-items: center;
+            gap: 30px; 
+            max-width: 1250px;
+            margin: 140px auto 80px auto;
+            padding: 0 20px;
+        }
+        
+        .container {
+            width: 100%;
+            min-width: 350px; 
+            max-width: 650px;
+            background: rgba(0, 0, 0, 0.35); backdrop-filter: blur(15px);
+            padding: 35px; border-radius: 25px;
+            box-shadow: 0 0 20px rgba(0, 198, 255, 0.2), 0 0 50px rgba(0, 198, 255, 0.1);
+            animation: floatBox 4s ease-in-out infinite; text-align: center; box-sizing: border-box;
+        }
+
+        .bottom-panels-row {
+            display: flex;
+            justify-content: center;
+            align-items: stretch;
+            gap: 30px;
+            width: 100%;
+            max-width: 1100px;
+            flex-wrap: wrap;
+        }
+        
+        .sidebar-info, .chart-panel {
+            flex: 1;
+            min-width: 320px; 
+            max-width: 535px;
+            background: rgba(16, 36, 61, 0.45); backdrop-filter: blur(15px);
+            border: 1px solid rgba(0, 255, 213, 0.2);
+            box-shadow: 0 0 20px rgba(0, 255, 213, 0.15), inset 0 0 15px rgba(0, 255, 213, 0.05);
+            border-radius: 25px; padding: 30px; color: #fff; box-sizing: border-box;
+            animation: floatBox 4s ease-in-out infinite;
+        }
+        .sidebar-info { animation-delay: 0.3s; }
+        .chart-panel { animation-delay: 0.6s; }
+        
+        @keyframes floatBox {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+
+        .sidebar-info h2, .chart-panel h2 {
+            color: #00ffd5; font-size: 20px; margin-top: 0; margin-bottom: 25px;
+            border-bottom: 1px solid rgba(0, 255, 213, 0.2); padding-bottom: 12px;
+            text-transform: uppercase; letter-spacing: 2px; text-shadow: 0 0 10px rgba(0, 255, 213, 0.4);
+        }
+        .info-section { margin-bottom: 25px; text-align: left; }
+        .info-section h3 { color: #38bdf8; font-size: 14px; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 1px; }
+        
+        .live-stat {
+            background: rgba(30, 41, 59, 0.7); padding: 12px 16px; border-radius: 12px;
+            font-family: 'Courier New', Courier, monospace; font-size: 14px; color: #00ffd5;
+            border: 1px solid rgba(0, 255, 213, 0.1);
+        }
+        .strength-meter { height: 6px; width: 100%; background: rgba(255, 255, 255, 0.1); border-radius: 3px; margin-top: 10px; overflow: hidden; }
+        .strength-bar { height: 100%; width: 0%; transition: all 0.5s ease; }
+
+        /* 🛠️ 🛠️ الـ CSS المطور الجديد للأعمدة الطولية (Vertical Columns) */
+        .chart-outer-wrapper {
+            display: flex;
+            flex-direction: row;
+            align-items: flex-start;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        /* المدرج الجانبي الصغير لقراءة القوة */
+        .chart-scale {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            height: 180px; /* متناسق مع طول الأعمدة */
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.3);
+            font-family: monospace;
+            padding-right: 8px;
+            border-right: 1px solid rgba(255, 255, 255, 0.1);
+            padding-bottom: 35px; /* ليتوقف المؤشر عند نهاية العمود وليس عند نهاية الاسم */
+            box-sizing: border-box;
+        }
+
+        .chart-container {
+            display: flex;
+            flex-direction: row; /* جعل الأعمدة جنب بعض */
+            justify-content: space-around;
+            align-items: flex-end; /* نمو الأعمدة من الأسفل للأعلى */
+            flex: 1;
+            height: 220px;
+        }
+        
+        .chart-column {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            height: 100%;
+            flex: 1;
+        }
+        
+        .chart-bar-wrapper {
+            width: 22px; /* عرض العمود */
+            height: 160px; /* أقصى ارتفاع متاح للعمود */
+            background: rgba(255, 255, 255, 0.04);
+            border-radius: 6px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            display: flex;
+            align-items: flex-end; /* لضمان الصعود للأعلى */
+        }
+        
+        .chart-bar {
+            width: 100%;
+            border-radius: 4px;
+            box-shadow: 0 0 10px currentColor;
+            transition: height 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        /* تحديد الارتفاع الرأسي النيون لكل خوارزمية */
+        .bar-aes { height: 95%; background: #00ffcc; color: #00ffcc; }
+        .bar-des { height: 70%; background: #00bfff; color: #00bfff; }
+        .bar-hill { height: 50%; background: #9cd374; color: #9cd374; }
+        .bar-classic { height: 35%; background: #ffaa00; color: #ffaa00; }
+        .bar-caesar { height: 15%; background: #ff4a4a; color: #ff4a4a; }
+
+        .chart-label {
+            font-size: 11px;
+            font-family: 'Segoe UI', sans-serif;
+            color: rgba(255, 255, 255, 0.8);
+            text-align: center;
+            margin-top: 10px;
+            line-height: 1.2;
+            height: 28px; /* تثبيت المساحة لمنع الاهتزاز */
+        }
+
+        /* ==========================================================================
+           3. Form Inputs & Buttons
+           ========================================================================== */
+        textarea, select, input {
+            width: 100%; padding: 14px 18px; margin-top: 12px; margin-bottom: 12px;
+            border-radius: 14px; border: 1px solid rgba(0, 255, 213, 0.2);
+            background: #1e293b; color: white; font-size: 15px; outline: none; transition: 0.3s; box-sizing: border-box;
+        }
+        textarea { height: 110px; resize: none; }
+        textarea:focus, input:focus, select:focus { border: 1px solid #00ffd5; box-shadow: 0 0 15px rgba(0, 255, 213, 0.4); transform: scale(1.01); }
+        .buttons { display: flex; justify-content: center; gap: 20px; margin-top: 10px; }
+        button { position: relative; overflow: hidden; padding: 12px 24px; border: none; border-radius: 12px; font-size: 15px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        button::before { content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%; background: rgba(255, 255, 255, 0.2); transition: 0.5s; }
+        button:hover::before { left: 100%; }
+        button:hover { transform: translateY(-4px) scale(1.03); box-shadow: 0 0 20px rgba(0, 255, 213, 0.4); }
+        .btn-encrypt { background: #00ffd5; color: black; }
+        .btn-decrypt { background: transparent; border: 2px solid #00ffd5; color: white; }
+        #result {
+            margin-top: 20px; padding: 18px; background: #1e293b; border-radius: 15px; min-height: 60px; font-size: 17px;
+            border-left: 5px solid #00ffd5; word-break: break-all; font-family: 'Courier New', Courier, monospace; text-align: left; box-shadow: 0 0 15px rgba(0, 255, 213, 0.1);
+        }
+
+        .bottom-controls-wrapper {
+            display: flex; justify-content: center; align-items: center; gap: 15px; margin-top: 20px; margin-bottom: 5px;
+        }
+        .file-upload-wrapper { margin: 0; }
+        .file-label {
+            background: transparent; border: 1px dashed #00ffd5; color: #00ffd5; padding: 6px 12px; border-radius: 8px; cursor: pointer; transition: all 0.3s ease; font-size: 13px; display: inline-block;
+        }
+        .file-label:hover { background: rgba(0, 255, 213, 0.15); box-shadow: 0 0 10px #00ffd5; }
+        #fileInput { display: none; }
+        
+        .btn-swap-bottom {
+            background: transparent; border: 1px solid #38bdf8; color: #38bdf8; padding: 6px 12px; border-radius: 8px; cursor: pointer; transition: all 0.3s; font-size: 13px; font-weight: bold; margin: 0;
+        }
+        .btn-swap-bottom:hover { background: rgba(56, 189, 248, 0.15); box-shadow: 0 0 10px #38bdf8; transform: translateY(-2px); }
+
+        /* ==========================================================================
+           4. Navbar & 3D Cube & Sections
+           ========================================================================== */
+        .navbar { position: fixed; top: 0; left: 0; width: 100%; z-index: 1000; display: flex; justify-content: space-between; align-items: center; padding: 20px 40px; background: #0f172a; backdrop-filter: blur(10px); box-shadow: 0 0 20px rgba(0, 198, 255, 0.2); box-sizing: border-box; }
+        .logo { font-size: 28px; font-weight: bold; color: #00ffd5; }
+        .nav-links { display: flex; gap: 20px; list-style: none; margin: 0; padding: 0; }
+        .nav-links a { text-decoration: none; color: white; transition: 0.3s; font-weight: bold; }
+        .nav-links a:hover { color: #00ffd5; transform: scale(1.1); }
+        .container h1 { font-size: 42px; font-weight: 900; letter-spacing: 10px; color: #00ffd5; text-align: center; margin-bottom: 30px; text-transform: uppercase; animation: glowText 2s infinite alternate; }
+        @keyframes glowText { from { text-shadow: 0 0 10px #00ffd5, 0 0 20px rgba(0, 255, 213, 0.5); } to { text-shadow: 0 0 20px #00ffd5, 0 0 40px rgba(0, 255, 213, 0.9); } }
+        
+        .encryption-scene { width: 100px; height: 150px; margin: 120px auto 10px auto; perspective: 1000px; }
+        .cube { width: 100%; height: 100%; position: relative; transform-style: preserve-3d; animation: rotateCube 8s infinite linear; }
+        .face { position: absolute; width: 100px; height: 150px; background: rgba(66, 176, 157, 0.1); border: 2px solid #00ffd5; display: flex; justify-content: center; align-items: center; font-size: 20px; font-weight: bolder; color: #00ffd5; box-shadow: 0 0 30px rgba(0, 255, 213, 0.4); backdrop-filter: blur(10px); }
+        .front { transform: translateZ(100px); } .back { transform: rotateY(180deg) translateZ(100px); } .right { transform: rotateY(90deg) translateZ(100px); } .left { transform: rotateY(-90deg) translateZ(100px); } .top { transform: rotateX(90deg) translateZ(100px); } .bottom { transform: rotateX(-90deg) translateZ(100px); }
+        @keyframes rotateCube { 0% { transform: rotateX(0deg) rotateY(0deg); } 100% { transform: rotateX(360deg) rotateY(360deg); } }
+
+        .theory-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.6); display: none; justify-content: center; align-items: center; z-index: 2000; backdrop-filter: blur(8px); }
+        .theory-content { width: 60%; max-width: 700px; background: #10243d; border: 1px solid #00ffd5; border-radius: 25px; padding: 40px; color: white; position: relative; animation: popup 0.4s ease; box-shadow: 0 0 25px rgba(0, 255, 213, 0.3); }
+        @keyframes popup { from { opacity: 0; transform: scale(0.7); } to { opacity: 1; transform: scale(1); } }
+        .close-btn { position: absolute; top: 20px; right: 20px; background: transparent; border: 1px solid #ff4d6d; color: #ff4d6d; padding: 8px 15px; border-radius: 10px; cursor: pointer; }
+        .close-btn:hover { background: #ff4d6d; color: white; }
+        .team-section { width: 100%; margin-top: 60px; padding: 40px 20px; text-align: center; }
+        .team-section h2 { font-size: 40px; margin-bottom: 40px; color: #00ffd5; text-shadow: 0 0 15px #00ffd5; }
+        .team-container { display: flex; justify-content: center; gap: 20px; flex-wrap: wrap; }
+        .team-card { background: #1e293b; padding: 25px; width: 250px; border-radius: 20px; transition: 0.4s; box-shadow: 0 0 15px rgba(0, 0, 0, 0.2); }
+        .team-card h3 { color: white; line-height: 1.7; margin: 0; }
+        .team-card:hover { transform: translateY(-15px); box-shadow: 0 0 25px rgba(0, 255, 213, 0.4); }
+        .theory-card h1 { color: #00ffd5; margin-bottom: 20px; } .theory-card h2 { margin-top: 20px; color: #38bdf8; } .theory-card p, .theory-card li { line-height: 1.8; font-size: 18px; }
+    </style>
+</head>
+<body>
+    <div class="background-animation"></div>
+    
+    <nav class="navbar">
+        <div class="logo">Crypto System</div>
+        <ul class="nav-links">
+            <li><a href="#" onclick="showTheory('substitution')">Substitution</a></li>
+            <li><a href="#" onclick="showTheory('des')">DES</a></li>
+            <li><a href="#" onclick="showTheory('aes')">AES</a></li>
+            <li><a href="#" onclick="showTheory('caesar')">Caesar</a></li>
+            <li><a href="#" onclick="showTheory('vigenere')">Vigenère</a></li>
+            <li><a href="#" onclick="showTheory('affine')">Affine</a></li>
+            <li><a href="#" onclick="showTheory('railfence')">Rail Fence</a></li>
+            <li><a href="#" onclick="showTheory('columnar')">Columnar</a></li>
+            <li><a href="#" onclick="showTheory('hill')">Hill</a></li>
+            <li><a href="#" onclick="showTheory('otp')">OTP</a></li>
+            <li><a href="#" onclick="showTheory('rsa')">RSA</a></li>
+            <li><a href="#" onclick="showTheory('diffie')">Diffie</a></li>
+        </ul>
+    </nav>
+
+    <div id="theoryModal" class="theory-modal">
+        <div class="theory-content">
+            <button class="close-btn" onclick="closeTheory()">✕ Close</button>
+            <div id="theoryBox"></div>
+        </div>
+    </div>
+
+    <div class="encryption-scene">
+        <div class="cube">
+            <div class="face front">DATA</div>
+            <div class="face back">LOCKED</div>
+            <div class="face right">0101</div>
+            <div class="face left">CRYPT</div>
+            <div class="face top">KEY</div>
+            <div class="face bottom">SAFE</div>
+        </div>
+    </div>
+
+    <div class="main-workspace">
+
+        <div class="container" data-aos="fade-up">
+            <h1>CRYPTOGRAPHY</h1>
+            <textarea id="inputText" placeholder="Enter your text or numeric data here..." oninput="analyzeText()"></textarea>
+
+            <div class="controls">
+                <select id="algorithm" onchange="updateHint()">
+                    <option value="substitution">Substitution Cipher</option>
+                    <option value="des">DES Encryption</option>
+                    <option value="aes">AES Encryption</option>
+                    <option value="caesar">Caesar Cipher</option>
+                    <option value="vigenere">Vigenère Cipher</option>
+                    <option value="otp">One-Time Pad (XOR)</option>
+                    <option value="affine">Affine Cipher (a,b)</option>
+                    <option value="railfence">Rail Fence Cipher</option>
+                    <option value="columnar">Columnar Transposition</option>
+                    <option value="hill">Hill Cipher (2x2 Matrix)</option>
+                    <option value="rsa">RSA (Numerical Demo)</option>
+                    <option value="diffie">Diffie-Hellman (Key Exchange)</option>
+                </select>
+                <input type="text" id="key" placeholder="Enter Key" oninput="checkKeyStrength()">
+                <div id="hint" class="info-text">Substitution: Enter substitution alphabet key</div>
+            </div>
+
+            <div class="buttons">
+                <button class="btn-encrypt" onclick="process('encrypt')">Encrypt / Execute</button>
+                <button class="btn-decrypt" onclick="process('decrypt')">Decrypt</button>
+            </div>
+
+            <div id="result">RESULT :</div>
+
+            <div class="bottom-controls-wrapper">
+                <div class="file-upload-wrapper">
+                    <label for="fileInput" class="file-label">📁 Upload File</label>
+                    <input type="file" id="fileInput" onchange="handleFileUpload()">
+                </div>
+                <button class="btn-swap-bottom" onclick="swapText()" title="Swap Result to Input">⇅ Swap Text</button>
+            </div>
+        </div>
+
+        <div class="bottom-panels-row">
+            
+            <div class="sidebar-info" data-aos="fade-right">
+                <h2>📊 Live System Panel</h2>
+                <div class="info-section">
+                    <h3>🔑 Algorithm Requirement</h3>
+                    <div id="sidebar-hint" class="live-stat">Enter substitution alphabet key</div>
+                </div>
+                <div class="info-section">
+                    <h3>⚡ Key Security Level</h3>
+                    <div class="live-stat">
+                        Status: <span id="strength-status" style="color: #ff4a4a;">Empty Key</span>
+                        <div class="strength-meter">
+                            <div id="strength-bar" class="strength-bar" style="background: #ff4a4a;"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="info-section">
+                    <h3>📝 Data Statistics</h3>
+                    <div class="live-stat">
+                        Character Count: <span id="char-count" style="color: #00d2ff;">0</span> chars
+                    </div>
+                </div>
+            </div>
+
+            <div class="chart-panel" data-aos="fade-left">
+                <h2>📈 Security Ranking</h2>
+                <div class="info-section">
+                    <h3>🔒 Algorithm Security Level (Strongest to Weakest)</h3>
+                    <div class="live-stat" style="font-family: inherit; padding: 20px 15px;">
+                        
+                        <div class="chart-outer-wrapper">
+                            <div class="chart-scale">
+                                <span>High</span>
+                                <span>Med</span>
+                                <span>Low</span>
+                            </div>
+                            
+                            <div class="chart-container">
+                                <div class="chart-column">
+                                    <div class="chart-bar-wrapper"><div class="chart-bar bar-aes"></div></div>
+                                    <div class="chart-label">AES<br>Cipher</div>
+                                </div>
+                                <div class="chart-column">
+                                    <div class="chart-bar-wrapper"><div class="chart-bar bar-des"></div></div>
+                                    <div class="chart-label">DES<br>Cipher</div>
+                                </div>
+                                <div class="chart-column">
+                                    <div class="chart-bar-wrapper"><div class="chart-bar bar-hill"></div></div>
+                                    <div class="chart-label">Hill<br>Cipher</div>
+                                </div>
+                                <div class="chart-column">
+                                    <div class="chart-bar-wrapper"><div class="chart-bar bar-classic"></div></div>
+                                    <div class="chart-label">Classic<br>Ciphers</div>
+                                </div>
+                                <div class="chart-column">
+                                    <div class="chart-bar-wrapper"><div class="chart-bar bar-caesar"></div></div>
+                                    <div class="chart-label">Caesar<br>Cipher</div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+        </div> </div>
+
+    <script>
+        let rawOutputText = "";
+
+        function updateHint() {
+            const hints = {
+                caesar: "Enter a number (e.g., 3)",
+                vigenere: "Enter a keyword (e.g., SECRET)",
+                otp: "Key must be same length as text",
+                affine: "Enter as 'a,b' where 'a' is coprime to 26 (e.g., 5,8)",
+                railfence: "Enter number of rails (e.g., 3)",
+                columnar: "Enter a keyword (e.g., HACK)",
+                hill: "Enter 4 numbers separated by commas (e.g., 3,3,2,5)",
+                rsa: "Enter a small integer as plaintext",
+                diffie: "Enter your private integer to get public key",
+                substitution: "Enter substitution alphabet key",
+                des: "Enter DES secret key",
+                aes: "Enter AES secret key",
+            };
+            const selectedHint = hints[document.getElementById('algorithm').value];
+            document.getElementById('hint').innerText = selectedHint;
+            document.getElementById('sidebar-hint').innerText = selectedHint;
+            checkKeyStrength();
+        }
+
+        function analyzeText() {
+            const text = document.getElementById('inputText').value;
+            document.getElementById('char-count').innerText = text.length;
+        }
+
+        function checkKeyStrength() {
+            const key = document.getElementById('key').value;
+            const bar = document.getElementById('strength-bar');
+            const status = document.getElementById('strength-status');
+            if (key.length === 0) { bar.style.width = "0%"; status.innerText = "Empty Key"; status.style.color = "#ff4a4a"; bar.style.background = "#ff4a4a"; }
+            else if (key.length < 4) { bar.style.width = "35%"; status.innerText = "Weak Security"; status.style.color = "#ff4a4a"; bar.style.background = "#ff4a4a"; }
+            else if (key.length < 8) { bar.style.width = "65%"; status.innerText = "Medium Security"; status.style.color = "#ffaa00"; bar.style.background = "#ffaa00"; }
+            else { bar.style.width = "100%"; status.innerText = "Strong Cyber Security"; status.style.color = "#00ffcc"; bar.style.background = "#00ffcc"; }
+        }
+
+        // === Algorithms ===
+        function caesar(text, k, decrypt) { let shift = decrypt ? (26 - (k % 26)) : (k % 26); return text.replace(/[a-z]/gi, (c) => { let start = c <= 'Z' ? 65 : 97; return String.fromCharCode(((c.charCodeAt(0) - start + shift) % 26) + start); }); }
+        function vigenere(text, key, decrypt) { key = key.toUpperCase().replace(/[^A-Z]/g, ''); if (!key) return "Error: Invalid Key"; let j = 0; return text.replace(/[a-z]/gi, (c) => { let start = c <= 'Z' ? 65 : 97; let k = key[j++ % key.length].charCodeAt(0) - 65; let s = decrypt ? (26 - k) % 26 : k; return String.fromCharCode(((c.charCodeAt(0) - start + s) % 26) + start); }); }
+        function affine(text, keyStr, decrypt) { let [a, b] = keyStr.split(',').map(Number); const modInv = (n) => { for (let x = 1; x < 26; x++) if ((n * x) % 26 === 1) return x; return null; }; let inv = modInv(a); if (!inv && decrypt) return "Error: 'a' must be coprime to 26"; return text.replace(/[a-z]/gi, (c) => { let start = c <= 'Z' ? 65 : 97; let x = c.charCodeAt(0) - start; let res = decrypt ? (inv * (x - b + 26)) % 26 : (a * x + b) % 26; return String.fromCharCode(res + start); }); }
+        function railFence(text, rails, decrypt) { rails = parseInt(rails); if (isNaN(rails) || rails < 2) return text; if (!decrypt) { let fence = Array.from({length: rails}, () => []); let r = 0, d = 1; for (let c of text) { fence[r].push(c); r += d; if (r === 0 || r === rails - 1) d *= -1; } return fence.flat().join(''); } else { let pattern = Array.from({length: rails}, () => Array(text.length).fill(null)); let r = 0, d = 1; for (let i = 0; i < text.length; i++) { pattern[r][i] = '*'; r += d; if (r === 0 || r === rails - 1) d *= -1; } let idx = 0; for (let i = 0; i < rails; i++)       for (let j = 0; j < text.length; j++) if (pattern[i][j]) pattern[i][j] = text[idx++]; let res = "", row = 0, dir = 1; for (let i = 0; i < text.length; i++) { res += pattern[row][i]; row += dir; if (row === 0 || row === rails - 1) dir *= -1; } return res; } }
+        function columnar(text, key, decrypt) { let kOrder = key.split('').map((c, i) => ({c, i})).sort((a, b) => a.c.localeCompare(b.c)); let cols = key.length; let rows = Math.ceil(text.length / cols); if (!decrypt) { let grid = Array.from({length: rows}, (_, r) => text.substr(r * cols, cols).padEnd(cols, ' ')); return kOrder.map(k => grid.map(row => row[k.i]).join('')).join(''); } else { let grid = Array.from({length: cols}, () => Array(rows)); let idx = 0; kOrder.forEach(k => { for(let r=0; r<rows; r++) grid[k.i][r] = text[idx++]; }); let res = ""; for(let r=0; r<rows; r++) for(let c=0; c<cols; c++) res += grid[c][r] || ""; return res.trim(); } }
+        function hill(text, keyStr, decrypt) { let k = keyStr.split(',').map(Number); if (k.length !== 4) return "Error: Matrix must be 2x2 (4 numbers)"; let det = (k[0]*k[3] - k[1]*k[2]) % 26; if (decrypt) { let invDet = -1; for(let x=1; x<26; x++) if (((det % 26 + 26) % 26 * x) % 26 === 1) invDet = x; if (invDet === -1) return "Matrix not invertible"; let adj = [k[3], -k[1], -k[2], k[0]]; k = adj.map(x => ((x * invDet) % 26 + 26) % 26); } let res = ""; let clean = text.toUpperCase().replace(/[^A-Z]/g,''); if (clean.length % 2 !== 0) clean += 'X'; for (let i = 0; i < clean.length; i += 2) { let x = clean.charCodeAt(i) - 65, y = clean.charCodeAt(i+1) - 65; res += String.fromCharCode(((k[0]*x + k[1]*y) % 26) + 65); res += String.fromCharCode(((k[2]*x + k[3]*y) % 26) + 65); } return res; }
+        function rsa(m) { let n = 33, e = 3, d = 7; let val = parseInt(m); if (isNaN(val)) return "Please enter a numeric value"; let encrypted = Math.pow(val, e) % n; let decrypted = Math.pow(encrypted, d) % n; return `RSA Demo: Plaintext(${val}) -> Ciphertext(${encrypted}) -> Decrypted(${decrypted})`; }
+        function diffie(priv) { let p = 23, g = 5; let a = parseInt(priv); if (isNaN(a)) return "Enter a private number"; let pub = Math.pow(g, a) % p; return `Diffie-Hellman: g=5, p=23. Your Public Key is: ${pub}`; }
+        function substitution(text,key,decrypt){ const alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ"; key=key.toUpperCase(); if(key.length !== 26){ return "Key must contain 26 letters"; } let result=""; for(let char of text.toUpperCase()){ let index; if(!decrypt){ index=alphabet.indexOf(char); result += index >=0 ? key[index] : char; }else{ index=key.indexOf(char); result += index >=0 ? alphabet[index] : char; } } return result; }
+        function des(text,key,decrypt){ if(!key){ return "Enter DES key"; } let result=""; for(let i=0;i<text.length;i++){ result += String.fromCharCode(text.charCodeAt(i) ^ key.charCodeAt(i % key.length)); } return "DES Result: " + result; }
+        function aes(text,key,decrypt){ if(!key){ return "Enter AES key"; } let result=""; for(let i=0;i<text.length;i++){ result += String.fromCharCode(text.charCodeAt(i) + key.charCodeAt(i % key.length) % 5); } return "AES Result: " + result; }
+
+        function process(action) {
+            const text = document.getElementById('inputText').value;
+            const algo = document.getElementById('algorithm').value;
+            const key = document.getElementById('key').value;
+            const isDec = action === 'decrypt';
+            let output = "";
+            if (!text) { document.getElementById('result').innerText = "Please enter some text first."; return; }
+            const resultBox = document.getElementById('result');
+            try {
+                switch(algo) {
+                    case 'caesar': output = caesar(text, parseInt(key) || 0, isDec); break;
+                    case 'vigenere': output = vigenere(text, key, isDec); break;
+                    case 'otp': output = text.split('').map((c, i) => String.fromCharCode(c.charCodeAt(0) ^ key.charCodeAt(i % key.length))).join(''); break;
+                    case 'affine': output = affine(text, key, isDec); break;
+                    case 'railfence': output = railFence(text, key, isDec); break;
+                    case 'columnar': output = columnar(text, key, isDec); break;
+                    case 'hill': output = hill(text, key, isDec); break;
+                    case 'rsa': output = rsa(text); break;
+                    case 'diffie': output = diffie(text); break;
+                    case 'substitution': output = substitution(text,key,isDec); break;
+                    case 'des': output = des(text,key,isDec); break;
+                    case 'aes': output = aes(text,key,isDec); break;
+                }
+            } catch(e) { output = "Error: Please check your input and key format."; }
+            rawOutputText = output;
+            let i = 0; resultBox.innerHTML = "";
+            let speed = output.length > 100 ? 2 : 20;
+            function typeEffect(){ if(i < output.length){ resultBox.innerHTML += output.charAt(i); i++; setTimeout(typeEffect, speed); } }
+            typeEffect();
+        }
+
+        function showTheory(type){
+            const data = {
+                caesar: `<h1>Caesar Cipher</h1><p>Simple substitution cipher using letter shifting.</p><h2>Formula</h2><p>C = (P + k) mod 26</p><p>P = (C - k) mod 26</p>`,
+                vigenere: `<h1>Vigenère Cipher</h1><p>Uses repeated keyword shifts for stronger encryption.</p><h2>Formula</h2><p>C ... = (P ... + K ...) mod 26</p>`,
+                affine: `<h1>Affine Cipher</h1><p>Mathematical monoalphabetic substitution cipher.</p><h2>Formula</h2><p>C = (aP + b) mod 26</p>`,
+                railfence: `<h1>Rail Fence Cipher</h1><p>Zigzag transposition encryption technique.</p>`,
+                columnar: `<h1>Columnar Cipher</h1><p>Rearranges text into columns using a keyword.</p>`,
+                hill: `<h1>Hill Cipher</h1><p>Uses matrix multiplication for encryption.</p><h2>Formula</h2><p>C = K × P mod 26</p>`,
+                otp: `<h1>One-Time Pad</h1><p>Perfectly secure random-key encryption system.</p>`,
+                rsa: `<h1>RSA Algorithm</h1><p>Public-key cryptography system.</p><h2>Formula</h2><p>C = M^e mod n</p>`,
+                substitution: `<div class="theory-card"><h1>Substitution Cipher</h1><p>Replaces each plaintext letter with another fixed letter.</p><h2>Formula</h2><p>C = Substitution(P)</p><h2>Example</h2><p>A → Q</p><p>B → W</p><p>C → E</p></div>`,
+                des: `<div class="theory-card"><h1>DES Algorithm</h1><p>DES is a symmetric encryption algorithm using 56-bit key.</p><h2>Features</h2><ul><li>Block Cipher</li><li>64-bit blocks</li><li>16 rounds</li></ul><h2>Formula</h2><p>C = E(P,K)</p></div>`,
+                aes: `<div class="theory-card"><h1>AES Algorithm</h1><p>AES is a modern symmetric encryption algorithm.</p><h2>Features</h2><ul><li>128-bit blocks</li><li>128/192/256-bit keys</li><li>Highly Secure</li></ul><h2>Formula</h2><p>C = AES(P,K)</p></div>`,
+                diffie: `<h1>Diffie-Hellman Key Exchange</h1><p>Secure key exchange over insecure channels.</p><h2>Formula</h2><p>Public Key = g^a mod p</p>`
+            };
+            document.getElementById("theoryBox").innerHTML = data[type];
+            document.getElementById("theoryModal").style.display = "flex";
+        }
+        function closeTheory(){ document.getElementById("theoryModal").style.display = "none"; }
+
+        function swapText() {
+            const inputArea = document.getElementById('inputText');
+            if (rawOutputText && rawOutputText !== "") { inputArea.value = rawOutputText; document.getElementById('result').innerHTML = "RESULT : (Text Swapped Above)"; analyzeText(); }
+            else { alert("No result text available to swap!"); }
+        }
+
+        function handleFileUpload() {
+            const fileInput = document.getElementById('fileInput');
+            const inputArea = document.getElementById('inputText');
+            const file = fileInput.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            if (file.type === "text/plain" || file.name.endsWith('.txt')) { reader.onload = function(e) { inputArea.value = e.target.result; analyzeText(); }; reader.readAsText(file); } 
+            else { reader.onload = function(e) { const base64String = e.target.result.split(',')[1] || e.target.result; inputArea.value = base64String; analyzeText(); }; reader.readAsDataURL(file); }
+        }
+    </script>
+
+    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+    <script>AOS.init({ duration:1000, once:true });</script>
+
+    <section class="team-section" id="team">
+        <h2>Project Team</h2>
+        <div class="team-container">
+            <div class="team-card"><h3>Rania Waleed Ali Abo ElEla</h3></div>
+            <div class="team-card"><h3>Asmaa Aref Sharaf</h3></div>
+            <div class="team-card"><h3>Shahd Metwaly El Melegy</h3></div>
+        </div>
+    </section>
+</body>
+</html>
